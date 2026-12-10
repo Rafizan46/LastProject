@@ -1,0 +1,9 @@
+# Pin these to the exact versions printed by `python src/env_audit.py` on Colab/Kaggle before submitting.
+torch>=2.1
+torchvision>=0.16
+numpy
+pandas
+matplotlib
+tabulate
+diffusers>=0.25      # only to load the official DDPM CIFAR-10 weights (google/ddpm-cifar10-32)
+torch-fidelity>=0.3  # FID / IS against CIFAR-10 train statistics
