@@ -1,6 +1,6 @@
 # Reproducibility report, track G1: DDPM and DDIM on CIFAR-10
 
-**Name / NIM:** _…_ **Repository:** _…_ **Notebooks:** `notebooks/G1_ddpm_ddim_colab.ipynb` (Colab), `notebooks/G1_kaggle_remaining.ipynb` (Kaggle)
+**Name / NIM:** Rafizan Muhammad Syawalazmi / 13523034 **Repository:** https://github.com/Rafizan46/LastProject **Notebooks:** `notebooks/G1_ddpm_ddim_colab.ipynb` (Colab), `notebooks/G1_kaggle_remaining.ipynb` (Kaggle)
 
 This replication loads the authors' trained CIFAR-10 DDPM weights into an independent sampler implementation and re-runs the step-count sweep from DDIM Table 1. The shape of the paper's results holds. DDIM (η=0) loses much less quality than DDPM (η=1) as the number of sampling steps S drops, going from S=100 to S=1000 barely moves FID, and sampling time grows linearly with S at about 1.68 ms per image per step on a T4. The absolute FIDs do not match: with the sample counts that fit the compute budget, they are three to four times the paper's. Three possible causes were checked. The FID code is fine (real CIFAR-10 test images score 3.15 against the training set), fp16 makes no difference, and timestep spacing explains part of the gap at small S. Most of the rest comes from evaluating on 2k–10k samples instead of 50k. Retraining the model was out of reach: at the measured 581 ms per step, the paper's 800k steps would take 129 hours on a T4.
 
