@@ -50,3 +50,12 @@
 
 ## 4a probe (paper config, T4, fp16, batch 128)
 median 581.1 ms/step, peak VRAM 6.55 GB, 800k steps = 129.1 h
+
+## Surrogate FID (N=2000)
+|                 |     10 |     20 |     50 |    100 |
+|:----------------|-------:|-------:|-------:|-------:|
+| ('ema', 'ddim') | 346.24 | 351.96 | 354.38 | 354.88 |
+| ('ema', 'ddpm') | 211.26 | 201.16 | 190.69 | 186.36 |
+| ('raw', 'ddim') |  65.22 |  57.72 |  55.06 |  53.96 |
+| ('raw', 'ddpm') |  82.62 |  62.94 |  53.06 |  49    |
+final loss (mean of last 10 logs) 0.0308, median 267 ms/step, peak VRAM 3.16 GB

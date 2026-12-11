@@ -1,0 +1,11 @@
+=== python src/ablation.py --model hf:google/ddpm-cifar10-32 --samplers ddim --steps 1000 --n 2000 --fid-subsets 1000 --amp --out /kaggle/working/results_kaggle_full/pretrained_S1000_ddim
+/usr/local/lib/python3.13/dist-packages/huggingface_hub/utils/_validators.py:206: UserWarning: The `local_dir_use_symlinks` argument is deprecated and ignored in `hf_hub_download`. Downloading to a local directory does not use symlinks anymore.
+  warnings.warn(
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+  ddim S=1000: 500/2000 images, 1695.5 ms/img
+  ddim S=1000: 1000/2000 images, 1679.6 ms/img
+  ddim S=1000: 1500/2000 images, 1676.1 ms/img
+  ddim S=1000: 2000/2000 images, 1673.0 ms/img
+ddim S=1000 N=1000: FID 43.25 IS 7.34±0.43
+ddim S=1000 N=2000: FID 27.16 IS 7.84±0.45
+results in /kaggle/working/results_kaggle_full/pretrained_S1000_ddim/ablation.csv

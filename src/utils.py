@@ -33,12 +33,15 @@ def save_grid(x, path, nrow=8):
 
 
 def load_model_for_sampling(spec, device):
-    """spec: 'hf:google/ddpm-cifar10-32' or a path to ckpt.pt from train.py (EMA weights)."""
+    """spec: 'hf:google/ddpm-cifar10-32' or a path to ckpt.pt from train.py (EMA weights; add ':raw' for raw)."""
     from model import build_model
     if spec.startswith("hf:"):
         return build_model(spec).to(device).eval()
+    # append ':raw' to the path to sample with the raw (non-EMA) weights, e.g. runs/small/ckpt.pt:raw
+    which = "model" if spec.endswith(":raw") else "ema"
+    spec = spec[:-4] if which == "model" else spec
     ck = torch.load(spec, map_location=device)
     model = build_model(ck["config"])
-    model.load_state_dict(ck["ema"])
-    print(f"loaded EMA weights from {spec} (step {ck['step']})")
+    model.load_state_dict(ck[which])
+    print(f"loaded {which} weights from {spec} (step {ck['step']})")
     return model.to(device).eval()

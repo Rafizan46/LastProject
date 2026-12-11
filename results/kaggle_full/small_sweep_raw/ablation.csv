@@ -1,0 +1,17 @@
+sampler,steps,n_fid,fid,is_mean,is_std,ms_per_img,sec_per_64_grid,skip_type,amp,model
+ddim,100,1000,70.007,6.189,0.302,83.05,5.32,uniform,True,/kaggle/working/run_small/ckpt_raw.pt
+ddim,100,2000,53.961,6.396,0.474,83.05,5.32,uniform,True,/kaggle/working/run_small/ckpt_raw.pt
+ddim,50,1000,70.885,6.166,0.366,41.52,2.66,uniform,True,/kaggle/working/run_small/ckpt_raw.pt
+ddim,50,2000,55.063,6.356,0.462,41.52,2.66,uniform,True,/kaggle/working/run_small/ckpt_raw.pt
+ddim,20,1000,73.303,6.114,0.283,16.90,1.08,uniform,True,/kaggle/working/run_small/ckpt_raw.pt
+ddim,20,2000,57.718,6.388,0.258,16.90,1.08,uniform,True,/kaggle/working/run_small/ckpt_raw.pt
+ddim,10,1000,80.660,5.920,0.264,8.25,0.53,uniform,True,/kaggle/working/run_small/ckpt_raw.pt
+ddim,10,2000,65.215,6.123,0.296,8.25,0.53,uniform,True,/kaggle/working/run_small/ckpt_raw.pt
+ddpm,100,1000,64.231,5.903,0.466,82.54,5.28,uniform,True,/kaggle/working/run_small/ckpt_raw.pt
+ddpm,100,2000,48.998,6.252,0.372,82.54,5.28,uniform,True,/kaggle/working/run_small/ckpt_raw.pt
+ddpm,50,1000,69.367,5.720,0.438,41.44,2.65,uniform,True,/kaggle/working/run_small/ckpt_raw.pt
+ddpm,50,2000,53.063,6.296,0.355,41.44,2.65,uniform,True,/kaggle/working/run_small/ckpt_raw.pt
+ddpm,20,1000,80.478,5.730,0.326,16.93,1.08,uniform,True,/kaggle/working/run_small/ckpt_raw.pt
+ddpm,20,2000,62.941,5.959,0.301,16.93,1.08,uniform,True,/kaggle/working/run_small/ckpt_raw.pt
+ddpm,10,1000,98.106,5.322,0.375,8.26,0.53,uniform,True,/kaggle/working/run_small/ckpt_raw.pt
+ddpm,10,2000,82.618,5.558,0.296,8.26,0.53,uniform,True,/kaggle/working/run_small/ckpt_raw.pt

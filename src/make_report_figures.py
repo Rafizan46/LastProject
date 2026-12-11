@@ -95,3 +95,41 @@ lines += ["## 4a probe (paper config, T4, fp16, batch 128)",
           f"800k steps = {ms * 800_000 / 3.6e6:.1f} h"]
 open(f"{OUT}/tables.md", "w", encoding="utf-8").write("\n".join(lines))
 print("\n".join(lines))
+
+
+# ---------- Fig 4: small surrogate trained from scratch (Kaggle full run) ----------
+K = f"{R}/kaggle_full"
+if os.path.exists(f"{K}/small_train_log.csv"):
+    log = pd.read_csv(f"{K}/small_train_log.csv")
+    raw = pd.read_csv(f"{K}/small_sweep_raw/ablation.csv")
+    ema = pd.read_csv(f"{K}/small_sweep/ablation.csv")
+    fig = plt.figure(figsize=(12, 7))
+    a0 = fig.add_subplot(2, 2, 1)
+    a0.plot(log.step, log.loss, color="k", lw=1)
+    a0.set(yscale="log", xlabel="training step", ylabel="L_simple (log)",
+           title=f"small U-Net (8.95M), {int(log.step.max())} steps in 100 min")
+    a0.grid(alpha=0.3, which="both")
+    a1 = fig.add_subplot(2, 2, 2)
+    for s in ["ddim", "ddpm"]:
+        g = raw[(raw.sampler == s) & (raw.n_fid == 2000)].sort_values("steps")
+        a1.plot(g.steps, g.fid, "o-", color=COL[s], label=f"{LBL[s]}, raw weights")
+        g = ema[(ema.sampler == s) & (ema.n_fid == 2000)].sort_values("steps")
+        a1.plot(g.steps, g.fid, "x:", color=COL[s], alpha=0.5, label=f"{LBL[s]}, EMA 0.9999 weights")
+    a1.set(xscale="log", yscale="log", xlabel="sampling steps S", ylabel="FID ↓ (N=2k)", title="Surrogate: FID vs. S")
+    a1.set_xticks([10, 20, 50, 100]); a1.set_xticklabels([10, 20, 50, 100])
+    a1.legend(fontsize=7); a1.grid(alpha=0.3, which="both")
+    for i, (title, path) in enumerate([("raw weights, DDIM S=100", f"{K}/small_sweep_raw/grid_ddim_S100.png"),
+                                       ("raw weights, DDPM S=100", f"{K}/small_sweep_raw/grid_ddpm_S100.png")]):
+        a = fig.add_subplot(2, 4, 5 + i); a.imshow(mpimg.imread(path)); a.set_title(title, fontsize=9); a.axis("off")
+    for i, (title, path) in enumerate([("raw weights, DDIM S=10", f"{K}/small_sweep_raw/grid_ddim_S10.png"),
+                                       ("EMA weights, DDIM S=100", f"{K}/small_sweep/grid_ddim_S100.png")]):
+        a = fig.add_subplot(2, 4, 7 + i); a.imshow(mpimg.imread(path)); a.set_title(title, fontsize=9); a.axis("off")
+    fig.tight_layout(); fig.savefig(f"{OUT}/fig4_surrogate.png", dpi=150); plt.close(fig)
+    lines = ["## Surrogate FID (N=2000)",
+             pd.concat([raw.assign(weights="raw"), ema.assign(weights="ema")])
+             .query("n_fid == 2000").pivot_table(index=["weights", "sampler"], columns="steps", values="fid").round(2).to_markdown(),
+             f"final loss (mean of last 10 logs) {log.loss.tail(10).mean():.4f}, "
+             f"median {log.sec_per_step.iloc[1:].median() * 1000:.0f} ms/step, peak VRAM {log.max_mem_gb.max():.2f} GB"]
+    with open(f"{OUT}/tables.md", "a", encoding="utf-8") as f:
+        f.write("\n\n" + "\n".join(lines))
+    print("\n".join(lines))
