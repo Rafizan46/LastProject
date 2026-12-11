@@ -45,8 +45,15 @@ python src/train.py --config small --steps 100000 --amp --max-minutes 200 --out 
 python src/ablation.py --model runs/small/ckpt.pt --samplers ddim,ddpm --steps 100,50,20,10 \
     --n 10000 --fid-subsets 1000,2000 --amp --out results/small
 
-python src/plot_results.py results/pretrained/ablation.csv results/small/ablation.csv --out results/figures
+# Diagnostics D1–D3 (real-data FID, fp32 vs fp16, quadratic spacing): see notebooks/G1_kaggle_remaining.ipynb
+python src/ablation.py --model hf:google/ddpm-cifar10-32 --samplers ddim --steps 50 --n 2000 --fid-subsets 1000 --out results/diag_fp32
+python src/ablation.py --model hf:google/ddpm-cifar10-32 --samplers ddim --steps 20,10 --n 2000 --fid-subsets 1000 --skip-type quad --amp --out results/diag_quad
+
+# Figures + tables used in report.md (reads results/colab_slot1 and results/kaggle)
+python src/make_report_figures.py
 ```
+
+**What was actually run:** Experiment A with S ≤ 100 on Colab (`results/colab_slot1/`). After the Colab GPU quota ran out, S = 1000, the paper-model cost probe and D1–D3 ran on Kaggle (`results/kaggle/`). Both used a T4. The `small` surrogate was not trained (see `report.md` §3b).
 
 Seeds: training `--seed 0`; sampling `--seed 1234` (each batch uses `seed + index`, so resumed runs produce identical images).
 
