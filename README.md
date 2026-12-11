@@ -17,19 +17,17 @@
 | `src/plot_results.py` | FID-vs-steps and time-vs-steps plots with the paper's numbers overlaid; FID sample-size table |
 | `src/env_audit.py` | Phase-1 environment audit (GPU, VRAM, CUDA, versions, disk) |
 | `src/smoke_test.py` | CPU sanity checks: param count, sampler reduces to DDPM at S=T, DDIM determinism, loss decreases |
-| `src/make_report_figures.py` | Merges the Colab and Kaggle results into the report's figures and tables (`results/figures/`) |
+| `src/make_report_figures.py` | Builds the report's figures and tables from `results/kaggle_full/` into `results/figures/` |
 | `src/build_report_pdf.py` | Builds `report.pdf` from `report.md` (needs `markdown` and Chrome or Edge) |
-| `notebooks/G1_ddpm_ddim_colab.ipynb` | Colab notebook (T4), with saved outputs of Experiment A for S ≤ 100 |
-| `notebooks/G1_kaggle_remaining.ipynb` | Kaggle notebook (T4 ×2), with saved outputs of S = 1000, the cost probe and diagnostics D1–D3 |
-| `notebooks/G1_kaggle_full.ipynb` | Single-platform Kaggle run of everything: full sweep, surrogate training + sweep, diagnostics (`results/kaggle_full/`) |
-| `notebooks/G1_kaggle_surrogate_only.ipynb` | Fallback: only the `small` surrogate training + sweep |
-| `results/` | Raw CSVs, logs and sample grids (`colab_slot1/`, `kaggle/`, `kaggle_full/`) and the report figures (`figures/`) |
-| `report.md`, `report.pdf` | The 5-page reproducibility report |
+| `notebooks/G1_kaggle_full.ipynb` | **The notebook for this report.** One Kaggle run (T4 ×2) of everything: full sweep, cost probe, surrogate training + sweep, diagnostics D1–D3 |
+| `results/kaggle_full/` | Raw CSVs, logs and sample grids from that run; `results/figures/` holds the report figures |
+| `notebooks/earlier_runs/`, `results/earlier_runs/` | Earlier partial runs (Colab, then Kaggle) made before the Colab GPU quota ran out. Same seeds, same FIDs as the final run; kept only for the record |
+| `report.md`, `report.pdf` | The 6-page reproducibility report |
 
 ## Two experiments
 
 - **A. Replication on the sampling side.** The authors' trained CIFAR-10 DDPM weights are loaded into our sampler to reproduce DDIM Table 1 (FID vs. S). No training is involved, so gaps come from sampling, evaluation (N samples, FID implementation, fp16, timestep spacing) or the checkpoint itself.
-- **B. Training cost (root cause).** The paper trains 35.7M params for 800k steps at batch 128 on a TPU v3-8 (~10.6 h). A 500-step probe of the paper config measures T4 step time and VRAM and extrapolates the 800k-step cost (129 h). A scaled-down `small` model (8.95M params) was trained for 100 min (22k steps) and swept with DDIM/DDPM. Its EMA 0.9999 weights are unusable after so few steps, so the sweep uses the raw weights (`ckpt.pt:raw`, see `report.md` §3b).
+- **B. Training cost (root cause).** The paper trains 35.7M params for 800k steps at batch 128 on a TPU v3-8 (~10.6 h). A 500-step probe of the paper config measures T4 step time and VRAM and extrapolates the 800k-step cost (about 140 h). A scaled-down `small` model (8.95M params) was trained for 100 min (22k steps) and swept with DDIM/DDPM. Its EMA 0.9999 weights are unusable after so few steps, so the sweep uses the raw weights (`ckpt.pt:raw`, see `report.md` §3b).
 
 ## Reproduction commands
 
@@ -51,15 +49,15 @@ python src/train.py --config small --steps 100000 --amp --max-minutes 200 --out 
 python src/ablation.py --model runs/small/ckpt.pt:raw --samplers ddim,ddpm --steps 100,50,20,10 \
     --n 10000 --fid-subsets 1000,2000 --amp --out results/small
 
-# Diagnostics D1–D3 (real-data FID, fp32 vs fp16, quadratic spacing): see notebooks/G1_kaggle_remaining.ipynb
+# Diagnostics D1–D3 (real-data FID, fp32 vs fp16, quadratic spacing): see notebooks/G1_kaggle_full.ipynb
 python src/ablation.py --model hf:google/ddpm-cifar10-32 --samplers ddim --steps 50 --n 2000 --fid-subsets 1000 --out results/diag_fp32
 python src/ablation.py --model hf:google/ddpm-cifar10-32 --samplers ddim --steps 20,10 --n 2000 --fid-subsets 1000 --skip-type quad --amp --out results/diag_quad
 
-# Figures + tables used in report.md (reads results/colab_slot1, results/kaggle and results/kaggle_full)
+# Figures + tables used in report.md (reads results/kaggle_full)
 python src/make_report_figures.py
 ```
 
-**What was actually run:** Experiment A with S ≤ 100 on Colab (`results/colab_slot1/`). After the Colab GPU quota ran out, S = 1000, the paper-model cost probe and D1–D3 ran on Kaggle (`results/kaggle/`). Both used a T4. A final Kaggle run (`G1_kaggle_full.ipynb`, `results/kaggle_full/`) repeated the S ≤ 100 sweep with identical FIDs, re-ran D1–D3 on one platform and trained the `small` surrogate (sweep with raw weights in `small_sweep_raw/`).
+**What was actually run:** everything in the report comes from one run of `notebooks/G1_kaggle_full.ipynb` on Kaggle (2× T4), with results in `results/kaggle_full/`. The surrogate sweep with raw weights is the notebook's last cell (`small_sweep_raw/`). Earlier partial runs are in `notebooks/earlier_runs/` and `results/earlier_runs/` and give the same FIDs.
 
 Seeds: training `--seed 0`; sampling `--seed 1234` (each batch uses `seed + index`, so resumed runs produce identical images).
 

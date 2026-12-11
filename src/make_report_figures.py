@@ -1,6 +1,6 @@
-"""Build the report's figures and tables from the Colab (slot 1) and Kaggle (slot 2 + diagnostics) results.
+"""Build the report figures and tables from the final Kaggle run (results/kaggle_full).
 
-  python src/make_report_figures.py      # reads results/colab_slot1 and results/kaggle, writes results/figures
+  python src/make_report_figures.py      # reads results/kaggle_full, writes results/figures
 """
 import json
 import os
@@ -15,13 +15,13 @@ R = "results"
 OUT = os.path.join(R, "figures")
 os.makedirs(OUT, exist_ok=True)
 
-main = pd.concat([pd.read_csv(f"{R}/colab_slot1/ablation.csv"),
-                  pd.read_csv(f"{R}/kaggle/pretrained_S1000_ddim/ablation.csv"),
-                  pd.read_csv(f"{R}/kaggle/pretrained_S1000_ddpm/ablation.csv")])
-quad = pd.read_csv(f"{R}/kaggle/diag_quad/ablation.csv")
-fp32 = pd.read_csv(f"{R}/kaggle/diag_fp32/ablation.csv")
-d1 = {int(k): v for k, v in json.load(open(f"{R}/kaggle/d1_real_test_vs_train.json")).items()}
-probe = pd.read_csv(f"{R}/kaggle/probe_paper_train_log.csv")
+main = pd.concat([pd.read_csv(f"{R}/kaggle_full/pretrained/ablation.csv"),
+                  pd.read_csv(f"{R}/kaggle_full/pretrained_S1000_ddim/ablation.csv"),
+                  pd.read_csv(f"{R}/kaggle_full/pretrained_S1000_ddpm/ablation.csv")])
+quad = pd.read_csv(f"{R}/kaggle_full/diag_quad/ablation.csv")
+fp32 = pd.read_csv(f"{R}/kaggle_full/diag_fp32/ablation.csv")
+d1 = {int(k): v for k, v in json.load(open(f"{R}/kaggle_full/d1_real_test_vs_train.json")).items()}
+probe = pd.read_csv(f"{R}/kaggle_full/probe_paper_train_log.csv")
 main.to_csv(f"{OUT}/all_pretrained_results.csv", index=False)
 
 COL = {"ddim": "#1f77b4", "ddpm": "#d62728"}
@@ -65,10 +65,10 @@ ax.legend(fontsize=7); ax.grid(alpha=0.3, which="both")
 fig.tight_layout(); fig.savefig(f"{OUT}/fig2_fid_vs_sample_size.png", dpi=160); plt.close(fig)
 
 # ---------- Fig 3: sample grids ----------
-grids = [("DDIM S=10", f"{R}/colab_slot1/grid_ddim_S10.png"), ("DDIM S=100", f"{R}/colab_slot1/grid_ddim_S100.png"),
-         ("DDIM S=1000", f"{R}/kaggle/pretrained_S1000_ddim/grid_ddim_S1000.png"),
-         ("DDPM S=10", f"{R}/colab_slot1/grid_ddpm_S10.png"), ("DDPM S=100", f"{R}/colab_slot1/grid_ddpm_S100.png"),
-         ("DDPM S=1000", f"{R}/kaggle/pretrained_S1000_ddpm/grid_ddpm_S1000.png")]
+grids = [("DDIM S=10", f"{R}/kaggle_full/pretrained/grid_ddim_S10.png"), ("DDIM S=100", f"{R}/kaggle_full/pretrained/grid_ddim_S100.png"),
+         ("DDIM S=1000", f"{R}/kaggle_full/pretrained_S1000_ddim/grid_ddim_S1000.png"),
+         ("DDPM S=10", f"{R}/kaggle_full/pretrained/grid_ddpm_S10.png"), ("DDPM S=100", f"{R}/kaggle_full/pretrained/grid_ddpm_S100.png"),
+         ("DDPM S=1000", f"{R}/kaggle_full/pretrained_S1000_ddpm/grid_ddpm_S1000.png")]
 fig, axes = plt.subplots(2, 3, figsize=(10, 7))
 for a, (title, path) in zip(axes.flat, grids):
     a.imshow(mpimg.imread(path)); a.set_title(title); a.axis("off")

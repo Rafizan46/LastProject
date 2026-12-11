@@ -1,8 +1,8 @@
 # Reproducibility report, track G1: DDPM and DDIM on CIFAR-10
 
-**Name / NIM:** Rafizan Muhammad Syawalazmi / 13523034 **Repository:** https://github.com/Rafizan46/LastProject **Notebooks:** `notebooks/G1_ddpm_ddim_colab.ipynb` (Colab), `notebooks/G1_kaggle_remaining.ipynb` and `notebooks/G1_kaggle_full.ipynb` (Kaggle)
+**Name / NIM:** Rafizan Muhammad Syawalazmi / 13523034 **Repository:** https://github.com/Rafizan46/LastProject **Notebook:** `notebooks/G1_kaggle_full.ipynb` (Kaggle, all results)
 
-This replication loads the authors' trained CIFAR-10 DDPM weights into an independent sampler implementation and re-runs the step-count sweep from DDIM Table 1. The shape of the paper's results holds. DDIM (η=0) loses much less quality than DDPM (η=1) as the number of sampling steps S drops, going from S=100 to S=1000 improves DDIM's FID by less than one point, and sampling time grows linearly with S at about 1.68 ms per image per step on a T4. The absolute FIDs do not match: with the sample counts that fit the compute budget, they are three to four times the paper's. Three possible causes were checked. The FID code is fine (real CIFAR-10 test images score 3.15 against the training set), fp16 makes no difference, and timestep spacing explains part of the gap at small S. Evaluating on 2k–10k samples instead of 50k inflates every FID, but even against real images scored at the same N the samples stay about 12 points worse. That remaining gap is not explained; the main untested suspect is whether the converted checkpoint holds the EMA weights. Retraining the paper-sized model was out of reach: at the measured 581 ms per step, the paper's 800k steps would take 129 hours on a T4. A smaller 8.95M-parameter U-Net trained from scratch for 100 minutes (22k steps) reproduces the same pattern on its own samples: DDIM degrades less than DDPM as S drops. Its EMA weights were unusable after so few steps, and the raw weights were used instead.
+This replication loads the authors' trained CIFAR-10 DDPM weights into an independent sampler implementation and re-runs the step-count sweep from DDIM Table 1. The shape of the paper's results holds. DDIM (η=0) loses much less quality than DDPM (η=1) as the number of sampling steps S drops, going from S=100 to S=1000 improves DDIM's FID by less than one point, and sampling time grows linearly with S at about 1.67 ms per image per step on a T4. The absolute FIDs do not match: with the sample counts that fit the compute budget, they are three to four times the paper's. Three possible causes were checked. The FID code is fine (real CIFAR-10 test images score 3.15 against the training set), fp16 makes no difference, and timestep spacing explains part of the gap at small S. Evaluating on 2k–10k samples instead of 50k inflates every FID, but even against real images scored at the same N the samples stay about 12 points worse. That remaining gap is not explained; the main untested suspect is whether the converted checkpoint holds the EMA weights. Retraining the paper-sized model was out of reach: at the measured 628 ms per step, the paper's 800k steps would take about 140 hours on a T4. A smaller 8.95M-parameter U-Net trained from scratch for 100 minutes (22k steps) reproduces the same pattern on its own samples: DDIM degrades less than DDPM as S drops. Its EMA weights were unusable after so few steps, and the raw weights were used instead.
 
 ## 1. Paper claim summary
 
@@ -23,13 +23,13 @@ The target numbers below were checked against the published paper.
 
 ## 2. Environment and implementation gaps
 
-All runs used an NVIDIA Tesla T4 (15.6 GB, compute capability 7.5), first on Colab and then on Kaggle. Colab had Python 3.13, PyTorch 2.14.1+cu130, torchvision 0.29.1 and diffusers 0.43.0. Kaggle had Python 3.13, PyTorch 2.11.0+cu130, torchvision 0.26.0 and diffusers 0.42.0. Both used torch-fidelity 0.4.0 and CUDA 13.0 (`results/kaggle/env_audit_kaggle.txt`; the Colab audit is in the saved Colab notebook). The S ≤ 100 part of the sweep ran on Colab. Colab's free GPU quota then ran out ("cannot connect to GPU backend due to usage limits"), so S=1000, the training-cost probe and the three diagnostics ran on Kaggle. A final Kaggle run then repeated the whole S ≤ 100 sweep on Kaggle, trained the small surrogate and re-ran the diagnostics (`notebooks/G1_kaggle_full.ipynb`, raw results in `results/kaggle_full/`). With the same seeds it gave the same FIDs as Colab to two decimals (for example DDIM S=100 at N=10k: 15.570 on both), so the numbers below do not depend on the platform.
+All results in this report come from one Kaggle run of `notebooks/G1_kaggle_full.ipynb` on two NVIDIA Tesla T4 GPUs (15.6 GB, compute capability 7.5), with Python 3.13, PyTorch 2.11.0+cu130, CUDA 13.0, torchvision 0.26.0, diffusers 0.42.0 and torch-fidelity 0.4.0 (`results/kaggle_full/env_audit.txt`). The notebook runs two job queues in parallel, one per GPU, and all raw results are in `results/kaggle_full/`. Earlier partial runs on Colab and Kaggle, made before the Colab GPU quota ran out, are kept in `notebooks/earlier_runs/` and `results/earlier_runs/`. With the same seeds they gave the same FIDs as the final run to three decimals (for example DDIM S=100 at N=10k: 15.570 in both), so the numbers do not depend on the platform.
 
 The code in `src/` is an independent PyTorch implementation. With the paper's settings the U-Net has 35.75M parameters, which matches the paper's 35.7M. A single sampler function covers DDIM (η=0), strided DDPM (η=1) and the σ̂ variant. `src/smoke_test.py` runs it at S=T next to a direct implementation of DDPM Algorithm 2, with the same noise, and the outputs agree to within 3·10⁻⁴. The sweep uses the official CIFAR-10 DDPM weights, converted to PyTorch as `google/ddpm-cifar10-32`, loaded into this sampler. Training is therefore not a factor in Experiment A. Any gap has to come from sampling or evaluation.
 
 | Gap | Paper | This replication | Measured effect |
 | :--- | :--- | :--- | :--- |
-| Training budget | 800k steps, TPU v3-8, 10.6 h | 581 ms/step on a T4, so 129 h | Retraining not feasible (§3b) |
+| Training budget | 800k steps, TPU v3-8, 10.6 h | 628 ms/step on a T4, so about 140 h | Retraining not feasible (§3b) |
 | FID sample count | 50k | 10k for S ≤ 100, 2k for S = 1000 | Large upward bias (§4, Fig. 2) |
 | FID implementation | TF Inception | torch-fidelity (port of the TF Inception) | None found: real test vs. train is 3.15 at 10k (D1) |
 | Timestep spacing τ | Quadratic (stated only in App. D.2) | Uniform in the main sweep | 6.8 (S=20) and 7.9 (S=10) FID lower with quadratic (D3) |
@@ -59,16 +59,16 @@ The absolute values do not match. FID is biased upward when N is small, so the f
 
 ### 3b. Experiment B: training cost and a small surrogate
 
-`src/train.py --config paper` ran for 500 steps on a Kaggle T4 with fp16 and batch 128 (`results/kaggle/probe_paper_train_log.csv`).
+`src/train.py --config paper` ran for 500 steps on a Kaggle T4 with fp16 and batch 128 (`results/kaggle_full/probe_paper_train_log.csv`). It ran while the other GPU was sampling, so the CPU was shared.
 
 | Quantity | Value |
 | :--- | :--- |
-| Median step time | 581 ms/step |
+| Median step time | 628 ms/step |
 | Peak VRAM (`torch.cuda.max_memory_allocated`) | 6.55 GB of 15.6 GB |
-| Time for the paper's 800k steps | 129 h, about 10.8 back-to-back 12-hour sessions or more than four weeks of Kaggle's 30 GPU-hours per week |
+| Time for the paper's 800k steps | 140 h, about 11.6 back-to-back 12-hour sessions or more than four weeks of Kaggle's 30 GPU-hours per week |
 | Paper's training time | about 10.6 h on a TPU v3-8 |
 
-Memory is not the problem, since the model leaves 9 GB free. Compute time is, by a factor of about twelve. The training script saves atomic checkpoints with the RNG state and resumes on restart, so a run spread over many sessions would work in principle. It would not fit the course schedule or a free quota, though.
+Memory is not the problem, since the model leaves 9 GB free. Compute time is, by a factor of about thirteen. The training script saves atomic checkpoints with the RNG state and resumes on restart, so a run spread over many sessions would work in principle. It would not fit the course schedule or a free quota, though.
 
 A smaller surrogate was trained instead: `--config small` (channel width 64, 8.95M parameters, otherwise the paper's recipe) for 100 minutes on one Kaggle T4. It reached 22,200 steps at 267 ms per step and 3.16 GB, and the loss fell from 0.99 to 0.031. The first sweep used the EMA weights (decay 0.9999), as the paper does, and every sample was colored noise, with FID 186 to 355. The decay is the cause. After 22k steps, 0.9999²²²⁰⁰ ≈ 0.11, so about a tenth of the EMA model is still the random initialization, and much of the rest comes from the first few thousand steps. The paper's decay assumes 800k steps. The sweep was repeated with the raw weights from the same checkpoint (`results/kaggle_full/small_sweep_raw/`).
 
@@ -89,10 +89,10 @@ The required ablation compares DDPM and DDIM at S = 1000, 100, 50 and 20, with S
 
 | ms per image (T4, fp16, batch 500) | S=10 | 20 | 50 | 100 | 1000 |
 | :--- | ---: | ---: | ---: | ---: | ---: |
-| DDIM | 16.8 | 33.7 | 84.2 | 168.2 | 1605.8 |
-| DDPM | 16.9 | 33.7 | 84.2 | 168.4 | 1769.4* |
+| DDIM | 16.8 | 33.7 | 84.3 | 166.7 | 1673.0 |
+| DDPM | 16.8 | 33.8 | 84.3 | 168.7 | 1679.2 |
 
-Each step is one U-Net forward pass, so time is linear in S at 1.68 ms per image per step, and both samplers cost the same because they differ only in the update rule. (*The two S=1000 runs shared Kaggle's two T4s at the same time, which is probably why they differ slightly.) DDPM needs about 50 steps to match DDIM at 20 (21.14 vs. 21.75 at N=10k), so DDIM reaches the same quality about 2.5 times faster. Compared with S=1000, DDIM at S=100 is ten times faster and loses 0.8 FID; at S=20 it is fifty times faster and loses 6.8 (both at N=2k).
+Each step is one U-Net forward pass, so time is linear in S at about 1.67 ms per image per step, and both samplers cost the same because they differ only in the update rule. DDPM needs about 50 steps to match DDIM at 20 (21.14 vs. 21.75 at N=10k), so DDIM reaches the same quality about 2.5 times faster. Compared with S=1000, DDIM at S=100 is ten times faster and loses 0.8 FID; at S=20 it is fifty times faster and loses 6.8 (both at N=2k).
 
 The difference in how the two samplers degrade follows from the update rule. With η=0 each step is deterministic: it reuses the predicted noise ε to move along one trajectory, so a large stride adds only discretization error. With η=1 every stride adds fresh noise, and the model has only the few remaining steps to remove it. At S=10 the DDPM samples come out washed-out and low in contrast (Fig. 3, bottom left).
 
@@ -110,7 +110,7 @@ D3 switched DDIM to the quadratic timestep spacing the paper uses for CIFAR-10. 
 
 ## 5. AI coding tool audit
 
-Claude Code (Anthropic) was used as a pair programmer in the project folder. It wrote most of the first drafts: the U-Net, the generalized sampler, and the training and ablation scripts with resume support. It also built the Colab and Kaggle notebooks, including the cell that runs the two S=1000 jobs in parallel on Kaggle's two GPUs, and the scripts that merge the results into the figures and tables in this report.
+Claude Code (Anthropic) was used as a pair programmer in the project folder. It wrote most of the first drafts: the U-Net, the generalized sampler, and the training and ablation scripts with resume support. It also built the Colab and Kaggle notebooks, including the cell that runs two job queues in parallel on Kaggle's two GPUs, and the scripts that merge the results into the figures and tables in this report.
 
 The most serious bug it introduced was in the σ̂ sampler. The first version put σ̂² = 1 − ᾱₜ/ᾱₜ₋₁ into the mean from DDIM Eq. (12), `√ᾱ_prev·x̂₀ + √(1−ᾱ_prev−σ²)·ε`. That is not the DDPM posterior mean, and `1−ᾱ_prev−σ̂²` can go negative, in which case the code silently clamped it to zero. The smoke test caught it: run at S=T against DDPM Algorithm 2 with identical noise, the σ̂ sampler differed by up to 2.2·10⁻², while the η=1 sampler differed by only 1.9·10⁻⁴. The fix was to use the DDPM posterior mean for σ̂, as the official DDIM code does in `ddpm_steps`. After that the difference was 2.7·10⁻⁴.
 
@@ -122,4 +122,4 @@ The tool also wrote the DDIM Table 1 values from memory at first. It flagged the
 
 One failure came from the environment rather than the code. After a Colab "Run all", every cell showed a checkmark, but nothing had been written to Google Drive. Listing the Drive folder and opening the saved notebook (no execution counts) showed that the work had not actually run, probably because the runtime was reset. The lesson is to check that the output files exist, not the checkmarks.
 
-To reproduce everything, see `README.md`. `python src/make_report_figures.py` rebuilds the figures and tables from the raw results in `results/colab_slot1/`, `results/kaggle/` and `results/kaggle_full/`.
+To reproduce everything, see `README.md`. `python src/make_report_figures.py` rebuilds the figures and tables from the raw results in `results/kaggle_full/`.
