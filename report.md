@@ -2,7 +2,7 @@
 
 **Name / NIM:** _…_ **Repository:** _…_ **Notebooks:** `notebooks/G1_ddpm_ddim_colab.ipynb` (Colab), `notebooks/G1_kaggle_remaining.ipynb` (Kaggle)
 
-I loaded the authors' trained CIFAR-10 DDPM weights into my own sampler and re-ran the step-count sweep from DDIM Table 1. The shape of the paper's results came out the same. DDIM (η=0) loses much less quality than DDPM (η=1) as the number of sampling steps S drops, going from S=100 to S=1000 barely moves FID, and sampling time grows linearly with S at about 1.68 ms per image per step on a T4. The absolute FIDs did not match. With the sample counts I could afford, my FIDs are three to four times the paper's. I checked three possible causes. The FID code is fine (real CIFAR-10 test images score 3.15 against the training set), fp16 makes no difference, and timestep spacing explains part of the gap at small S. Most of the rest comes from evaluating on 2k–10k samples instead of 50k. Retraining the model was out of reach: at the measured 581 ms per step, the paper's 800k steps would take 129 hours on a T4.
+This replication loads the authors' trained CIFAR-10 DDPM weights into an independent sampler implementation and re-runs the step-count sweep from DDIM Table 1. The shape of the paper's results holds. DDIM (η=0) loses much less quality than DDPM (η=1) as the number of sampling steps S drops, going from S=100 to S=1000 barely moves FID, and sampling time grows linearly with S at about 1.68 ms per image per step on a T4. The absolute FIDs do not match: with the sample counts that fit the compute budget, they are three to four times the paper's. Three possible causes were checked. The FID code is fine (real CIFAR-10 test images score 3.15 against the training set), fp16 makes no difference, and timestep spacing explains part of the gap at small S. Most of the rest comes from evaluating on 2k–10k samples instead of 50k. Retraining the model was out of reach: at the measured 581 ms per step, the paper's 800k steps would take 129 hours on a T4.
 
 ## 1. Paper claim summary
 
@@ -14,7 +14,7 @@ I loaded the authors' trained CIFAR-10 DDPM weights into my own sampler and re-r
 | Sampling | Ancestral, 1000 steps | Generalized sampler (Eq. 12) on a sub-sequence τ, quadratic τ for CIFAR-10 (App. D.2) |
 | Evaluation | FID on 50k samples vs. the training set | Same |
 
-These are the numbers I compared against, checked against the published paper.
+The target numbers below were checked against the published paper.
 
 | DDIM Table 1, CIFAR-10 FID | S=10 | 20 | 50 | 100 | 1000 |
 | :--- | ---: | ---: | ---: | ---: | ---: |
@@ -25,9 +25,9 @@ These are the numbers I compared against, checked against the published paper.
 
 All runs used an NVIDIA Tesla T4 (15.6 GB, compute capability 7.5), first on Colab and then on Kaggle. Colab had Python 3.13 and PyTorch 2.14.1+cu130; Kaggle had PyTorch 2.11.0+cu130. Both used diffusers 0.43.0 and torch-fidelity 0.4.0 (`results/kaggle/env_audit_kaggle.txt`). The S ≤ 100 part of the sweep ran on Colab. Colab's free GPU quota then ran out ("cannot connect to GPU backend due to usage limits"), so S=1000, the training-cost probe and the three diagnostics ran on Kaggle.
 
-The code in `src/` is my own PyTorch implementation. With the paper's settings the U-Net has 35.75M parameters, which matches the paper's 35.7M. A single sampler function covers DDIM (η=0), strided DDPM (η=1) and the σ̂ variant. `src/smoke_test.py` runs it at S=T next to a direct implementation of DDPM Algorithm 2, with the same noise, and the outputs agree to within 3·10⁻⁴. For the sweep I loaded the official CIFAR-10 DDPM weights, converted to PyTorch as `google/ddpm-cifar10-32`, into this sampler. Training is therefore not a factor in Experiment A. Any gap has to come from sampling or evaluation.
+The code in `src/` is an independent PyTorch implementation. With the paper's settings the U-Net has 35.75M parameters, which matches the paper's 35.7M. A single sampler function covers DDIM (η=0), strided DDPM (η=1) and the σ̂ variant. `src/smoke_test.py` runs it at S=T next to a direct implementation of DDPM Algorithm 2, with the same noise, and the outputs agree to within 3·10⁻⁴. The sweep uses the official CIFAR-10 DDPM weights, converted to PyTorch as `google/ddpm-cifar10-32`, loaded into this sampler. Training is therefore not a factor in Experiment A. Any gap has to come from sampling or evaluation.
 
-| Gap | Paper | Mine | Measured effect |
+| Gap | Paper | This replication | Measured effect |
 | :--- | :--- | :--- | :--- |
 | Training budget | 800k steps, TPU v3-8, 10.6 h | 581 ms/step on a T4, so 129 h | Retraining not feasible (§3b) |
 | FID sample count | 50k | 10k for S ≤ 100, 2k for S = 1000 | Large upward bias (§4, Fig. 2) |
@@ -55,11 +55,11 @@ For comparison, real CIFAR-10 test images score 14.65 at N=2k and 3.15 at N=10k 
 
 The ranking and the shape of the curves match the paper. DDIM beats DDPM at small S and the gap grows as S shrinks: at S=10 the two score 32.2 and 60.2 at N=10k, against 13.4 and 41.1 in the paper. From S=100 upward the two samplers are close. Going from S=100 to S=1000 improves FID by less than one point here and by 0.12 in the paper, for ten times the compute.
 
-The absolute values do not match. FID is biased upward when N is small, so the fair comparison is against real images at the same N. For DDIM at S=100 the generated samples sit 13.3 points above real data at 2k and 12.4 points above at 10k. That excess barely changes with N, so small N does not explain all of it (Fig. 2). The lower Inception Score says the same thing: these samples are somewhat worse than the paper's. D1 rules out the FID code and D2 rules out fp16. Two candidates remain. One is the checkpoint itself: the Hugging Face model card does not say whether the converted weights are the EMA weights, and raw weights usually give noticeably worse samples. The other is whatever N-bias is still left between 10k and 50k samples. I did not have time to test the checkpoint question, which would need the original TensorFlow EMA checkpoint.
+The absolute values do not match. FID is biased upward when N is small, so the fair comparison is against real images at the same N. For DDIM at S=100 the generated samples sit 13.3 points above real data at 2k and 12.4 points above at 10k. That excess barely changes with N, so small N does not explain all of it (Fig. 2). The lower Inception Score says the same thing: these samples are somewhat worse than the paper's. D1 rules out the FID code and D2 rules out fp16. Two candidates remain. One is the checkpoint itself: the Hugging Face model card does not say whether the converted weights are the EMA weights, and raw weights usually give noticeably worse samples. The other is whatever N-bias is still left between 10k and 50k samples. The checkpoint question was not tested in the available time; it would need the original TensorFlow EMA checkpoint.
 
-### 3b. Experiment B: why I could not retrain DDPM
+### 3b. Experiment B: why DDPM could not be retrained
 
-I ran `src/train.py --config paper` for 500 steps on a Kaggle T4 with fp16 and batch 128 (`results/kaggle/probe_paper_train_log.csv`).
+`src/train.py --config paper` ran for 500 steps on a Kaggle T4 with fp16 and batch 128 (`results/kaggle/probe_paper_train_log.csv`).
 
 | Quantity | Value |
 | :--- | :--- |
@@ -68,7 +68,7 @@ I ran `src/train.py --config paper` for 500 steps on a Kaggle T4 with fp16 and b
 | Time for the paper's 800k steps | 129 h, about 10.8 back-to-back 12-hour sessions or more than four weeks of Kaggle's 30 GPU-hours per week |
 | Paper's training time | about 10.6 h on a TPU v3-8 |
 
-Memory is not the problem, since the model leaves 9 GB free. Compute time is, by a factor of about twelve. The training script saves atomic checkpoints with the RNG state and resumes on restart, so a run spread over many sessions would work in principle. It would not fit the course schedule or a free quota, though. I had also planned a smaller surrogate (`--config small`, 8.95M parameters), but the Colab quota ran out before I could train it. Experiment A already tests the sampler claims, which are the core of this track.
+Memory is not the problem, since the model leaves 9 GB free. Compute time is, by a factor of about twelve. The training script saves atomic checkpoints with the RNG state and resumes on restart, so a run spread over many sessions would work in principle. It would not fit the course schedule or a free quota, though. A smaller surrogate (`--config small`, 8.95M parameters) was also planned, but the Colab quota ran out before it could be trained. Experiment A already tests the sampler claims, which are the core of this track.
 
 ## 4. Diagnostics and ablation
 
@@ -95,11 +95,11 @@ D1 checked the FID code on real data. CIFAR-10 test images against the training 
 
 D2 compared fp16 and fp32 for DDIM at S=50 and N=2k. FID was 29.26 with fp16 and 29.21 with fp32, and IS 7.82 and 7.78, so half precision costs nothing measurable. The fp16 run was also about twice as fast (84 vs. 173 ms per image), but the fp16 number comes from Colab and the fp32 number from Kaggle, so that ratio mixes in the platform difference.
 
-D3 switched DDIM to the quadratic timestep spacing the paper uses for CIFAR-10. At N=2k, FID dropped from 33.97 to 27.14 at S=20 and from 44.46 to 36.56 at S=10. Quadratic spacing puts more of the steps at small t, where fine detail forms. The paper mentions this choice only in its appendix, and it accounts for part of my gap at small S.
+D3 switched DDIM to the quadratic timestep spacing the paper uses for CIFAR-10. At N=2k, FID dropped from 33.97 to 27.14 at S=20 and from 44.46 to 36.56 at S=10. Quadratic spacing puts more of the steps at small t, where fine detail forms. The paper mentions this choice only in its appendix, and it accounts for part of the gap at small S.
 
 ## 5. AI coding tool audit
 
-I used Claude Code (Anthropic) as a pair programmer in the project folder. It wrote most of the first drafts: the U-Net, the generalized sampler, and the training and ablation scripts with resume support. It also built the Colab and Kaggle notebooks, including the cell that runs the two S=1000 jobs in parallel on Kaggle's two GPUs, and the scripts that merge the results into the figures and tables in this report.
+Claude Code (Anthropic) was used as a pair programmer in the project folder. It wrote most of the first drafts: the U-Net, the generalized sampler, and the training and ablation scripts with resume support. It also built the Colab and Kaggle notebooks, including the cell that runs the two S=1000 jobs in parallel on Kaggle's two GPUs, and the scripts that merge the results into the figures and tables in this report.
 
 The most serious bug it introduced was in the σ̂ sampler. The first version put σ̂² = 1 − ᾱₜ/ᾱₜ₋₁ into the mean from DDIM Eq. (12), `√ᾱ_prev·x̂₀ + √(1−ᾱ_prev−σ²)·ε`. That is not the DDPM posterior mean, and `1−ᾱ_prev−σ̂²` can go negative, in which case the code silently clamped it to zero. The smoke test caught it: run at S=T against DDPM Algorithm 2 with identical noise, the σ̂ sampler differed by up to 2.2·10⁻², while the η=1 sampler differed by only 1.9·10⁻⁴. The fix was to use the DDPM posterior mean for σ̂, as the official DDIM code does in `ddpm_steps`. After that the difference was 2.7·10⁻⁴.
 
