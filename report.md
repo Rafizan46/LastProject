@@ -77,7 +77,9 @@ Memory is not the blocker (the model fits with 9 GB to spare); **compute time** 
 
 ## 4. Diagnostic & Ablation Study
 
-**Steps × sampler (mandatory).** Fig. 1 (`results/figures/fig1_fid_time_vs_steps.png`): left, FID vs. S at the common N=2k with the paper's 50k curves dashed; right, wall-clock cost.
+**Steps × sampler (mandatory).** Fig. 1: left, FID vs. S at the common N=2k with the paper's 50k curves dashed; right, wall-clock cost.
+
+![Fig. 1 — FID and wall-clock sampling time vs. number of steps S (official DDPM weights, T4).](results/figures/fig1_fid_time_vs_steps.png)
 
 | ms per image (T4, fp16, batch 500) | S=10 | 20 | 50 | 100 | 1000 |
 | :--- | ---: | ---: | ---: | ---: | ---: |
@@ -90,7 +92,11 @@ Cost is linear in S (one U-Net forward per step, 1.68 ms/img/step) and identical
 
 **Consistency of DDIM.** Fig. 3 uses the same x_T for every setting. DDIM grids at S=10/100/1000 show the *same* images with increasing detail, which is the latent-consistency property claimed in DDIM §5.3. DDPM grids are different images per S because of the injected noise.
 
+![Fig. 3 — First 64 samples per setting, same seeds. Top: DDIM S = 10 / 100 / 1000; bottom: DDPM S = 10 / 100 / 1000.](results/figures/fig3_sample_grids.png)
+
 **D1 — FID pipeline sanity check.** Real CIFAR-10 test images vs. train: FID 30.45 / 14.65 / **3.15** at N = 1k / 2k / 10k (IS 10.96 @10k). 3.15 matches the commonly reported test-vs-train value, so the evaluation code is correct. The same numbers quantify the N-bias: 1k → 10k lowers FID by 27 points even for *perfect* samples (Fig. 2).
+
+![Fig. 2 — FID vs. the number of samples N, for real CIFAR-10 test images and for generated samples.](results/figures/fig2_fid_vs_sample_size.png)
 
 **D2 — fp16 vs. fp32** (DDIM S=50, N=2k): 29.26 vs. 29.21 FID, IS 7.82 vs. 7.78. No measurable quality change, and fp16 is 2.05× faster (84 vs. 173 ms/img).
 
