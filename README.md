@@ -17,13 +17,17 @@
 | `src/plot_results.py` | FID-vs-steps and time-vs-steps plots with the paper's numbers overlaid; FID sample-size table |
 | `src/env_audit.py` | Phase-1 environment audit (GPU, VRAM, CUDA, versions, disk) |
 | `src/smoke_test.py` | CPU sanity checks: param count, sampler reduces to DDPM at S=T, DDIM determinism, loss decreases |
-| `notebooks/G1_ddpm_ddim_colab.ipynb` | End-to-end Colab notebook (T4) |
-| `report.md` | Report skeleton (4–6 pages) |
+| `src/make_report_figures.py` | Merges the Colab and Kaggle results into the report's figures and tables (`results/figures/`) |
+| `src/build_report_pdf.py` | Builds `report.pdf` from `report.md` (needs `markdown` and Chrome or Edge) |
+| `notebooks/G1_ddpm_ddim_colab.ipynb` | Colab notebook (T4), with saved outputs of Experiment A for S ≤ 100 |
+| `notebooks/G1_kaggle_remaining.ipynb` | Kaggle notebook (T4 ×2), with saved outputs of S = 1000, the cost probe and diagnostics D1–D3 |
+| `results/` | Raw CSVs, logs and sample grids (`colab_slot1/`, `kaggle/`) and the report figures (`figures/`) |
+| `report.md`, `report.pdf` | The 5-page reproducibility report |
 
 ## Two experiments
 
-- **A. Faithful replication (sampling side).** Use the authors' trained CIFAR-10 DDPM weights and reproduce DDIM Table 1 (FID vs. S). Any gap is due to evaluation (N samples, FID implementation, fp16, timestep spacing), not training.
-- **B. Training under the Colab budget (surrogate).** The paper trains 35.7M params for 800k steps at batch 128 on a TPU v3-8 (~10.6 h). We measure the real T4 step time/VRAM of the paper config, extrapolate the 800k-step cost, and train a scaled-down model (`small`) within budget, then re-run the same ablation.
+- **A. Replication on the sampling side.** The authors' trained CIFAR-10 DDPM weights are loaded into our sampler to reproduce DDIM Table 1 (FID vs. S). No training is involved, so gaps come from sampling, evaluation (N samples, FID implementation, fp16, timestep spacing) or the checkpoint itself.
+- **B. Training cost (root cause).** The paper trains 35.7M params for 800k steps at batch 128 on a TPU v3-8 (~10.6 h). A 500-step probe of the paper config measures T4 step time and VRAM and extrapolates the 800k-step cost (129 h). A scaled-down `small` model was planned but not trained, because the Colab GPU quota ran out (see `report.md` §3b).
 
 ## Reproduction commands
 
@@ -64,4 +68,4 @@ Seeds: training `--seed 0`; sampling `--seed 1234` (each batch uses `seed + inde
 - DDIM timestep spacing: `--skip-type uniform` (default) or `quad` (used by the official DDIM code for CIFAR-10). Report which one you used.
 - `--amp` (fp16) sampling is faster on T4; spot-check one setting without it and report the difference.
 
-Trained weights: _(link Google Drive / Hugging Face here — do not commit `*.pt`)_
+Weights: no model was trained to completion. Experiment A uses the public checkpoint [`google/ddpm-cifar10-32`](https://huggingface.co/google/ddpm-cifar10-32), downloaded automatically by `src/ablation.py`.

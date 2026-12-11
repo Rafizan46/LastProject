@@ -2,7 +2,7 @@
 
 **Name / NIM:** Rafizan Muhammad Syawalazmi / 13523034 **Repository:** https://github.com/Rafizan46/LastProject **Notebooks:** `notebooks/G1_ddpm_ddim_colab.ipynb` (Colab), `notebooks/G1_kaggle_remaining.ipynb` (Kaggle)
 
-This replication loads the authors' trained CIFAR-10 DDPM weights into an independent sampler implementation and re-runs the step-count sweep from DDIM Table 1. The shape of the paper's results holds. DDIM (η=0) loses much less quality than DDPM (η=1) as the number of sampling steps S drops, going from S=100 to S=1000 barely moves FID, and sampling time grows linearly with S at about 1.68 ms per image per step on a T4. The absolute FIDs do not match: with the sample counts that fit the compute budget, they are three to four times the paper's. Three possible causes were checked. The FID code is fine (real CIFAR-10 test images score 3.15 against the training set), fp16 makes no difference, and timestep spacing explains part of the gap at small S. Most of the rest comes from evaluating on 2k–10k samples instead of 50k. Retraining the model was out of reach: at the measured 581 ms per step, the paper's 800k steps would take 129 hours on a T4.
+This replication loads the authors' trained CIFAR-10 DDPM weights into an independent sampler implementation and re-runs the step-count sweep from DDIM Table 1. The shape of the paper's results holds. DDIM (η=0) loses much less quality than DDPM (η=1) as the number of sampling steps S drops, going from S=100 to S=1000 improves DDIM's FID by less than one point, and sampling time grows linearly with S at about 1.68 ms per image per step on a T4. The absolute FIDs do not match: with the sample counts that fit the compute budget, they are three to four times the paper's. Three possible causes were checked. The FID code is fine (real CIFAR-10 test images score 3.15 against the training set), fp16 makes no difference, and timestep spacing explains part of the gap at small S. Evaluating on 2k–10k samples instead of 50k inflates every FID, but even against real images scored at the same N the samples stay about 12 points worse. That remaining gap is not explained; the main untested suspect is whether the converted checkpoint holds the EMA weights. Retraining the model was out of reach: at the measured 581 ms per step, the paper's 800k steps would take 129 hours on a T4.
 
 ## 1. Paper claim summary
 
@@ -23,7 +23,7 @@ The target numbers below were checked against the published paper.
 
 ## 2. Environment and implementation gaps
 
-All runs used an NVIDIA Tesla T4 (15.6 GB, compute capability 7.5), first on Colab and then on Kaggle. Colab had Python 3.13 and PyTorch 2.14.1+cu130; Kaggle had PyTorch 2.11.0+cu130. Both used diffusers 0.43.0 and torch-fidelity 0.4.0 (`results/kaggle/env_audit_kaggle.txt`). The S ≤ 100 part of the sweep ran on Colab. Colab's free GPU quota then ran out ("cannot connect to GPU backend due to usage limits"), so S=1000, the training-cost probe and the three diagnostics ran on Kaggle.
+All runs used an NVIDIA Tesla T4 (15.6 GB, compute capability 7.5), first on Colab and then on Kaggle. Colab had Python 3.13, PyTorch 2.14.1+cu130, torchvision 0.29.1 and diffusers 0.43.0. Kaggle had Python 3.13, PyTorch 2.11.0+cu130, torchvision 0.26.0 and diffusers 0.42.0. Both used torch-fidelity 0.4.0 and CUDA 13.0 (`results/kaggle/env_audit_kaggle.txt`; the Colab audit is in the saved Colab notebook). The S ≤ 100 part of the sweep ran on Colab. Colab's free GPU quota then ran out ("cannot connect to GPU backend due to usage limits"), so S=1000, the training-cost probe and the three diagnostics ran on Kaggle.
 
 The code in `src/` is an independent PyTorch implementation. With the paper's settings the U-Net has 35.75M parameters, which matches the paper's 35.7M. A single sampler function covers DDIM (η=0), strided DDPM (η=1) and the σ̂ variant. `src/smoke_test.py` runs it at S=T next to a direct implementation of DDPM Algorithm 2, with the same noise, and the outputs agree to within 3·10⁻⁴. The sweep uses the official CIFAR-10 DDPM weights, converted to PyTorch as `google/ddpm-cifar10-32`, loaded into this sampler. Training is therefore not a factor in Experiment A. Any gap has to come from sampling or evaluation.
 
@@ -32,7 +32,7 @@ The code in `src/` is an independent PyTorch implementation. With the paper's se
 | Training budget | 800k steps, TPU v3-8, 10.6 h | 581 ms/step on a T4, so 129 h | Retraining not feasible (§3b) |
 | FID sample count | 50k | 10k for S ≤ 100, 2k for S = 1000 | Large upward bias (§4, Fig. 2) |
 | FID implementation | TF Inception | torch-fidelity (port of the TF Inception) | None found: real test vs. train is 3.15 at 10k (D1) |
-| Timestep spacing τ | Quadratic (stated only in App. D.2) | Uniform in the main sweep | 7–8 FID lower at S ≤ 20 with quadratic (D3) |
+| Timestep spacing τ | Quadratic (stated only in App. D.2) | Uniform in the main sweep | 6.8 (S=20) and 7.9 (S=10) FID lower with quadratic (D3) |
 | Precision | fp32 | fp16 autocast | None: 29.26 vs. 29.21 (D2) |
 | Checkpoint | EMA weights (Ho et al.) | HF conversion; the model card does not say EMA or raw | Not tested (§3a) |
 
@@ -51,9 +51,9 @@ FID against the CIFAR-10 training set, with uniform τ and fp16. N is the number
 | *Paper, DDIM η=0* | *50k* | *13.36* | *6.84* | *4.67* | *4.16* | *4.04* |
 | *Paper, η=1* | *50k* | *41.07* | *18.36* | *8.01* | *5.78* | *4.73* |
 
-For comparison, real CIFAR-10 test images score 14.65 at N=2k and 3.15 at N=10k (D1). Inception Score at N=2k rises from 6.78 to 7.88 for DDIM and from 5.92 to 7.99 for DDPM between S=10 and S=1000. At N=10k and S=100 both samplers reach 8.39, below the paper's 9.46 and the 10.96 of real test images.
+For comparison, real CIFAR-10 test images score 14.65 at N=2k and 3.15 at N=10k (D1). Inception Score at N=2k rises from 6.78 to 7.88 for DDIM and from 5.92 to 7.99 for DDPM between S=10 and S=1000. At N=10k and S=100 both samplers reach about 8.4 (8.39 DDIM, 8.38 DDPM), below the paper's 9.46 and the 10.96 of real test images.
 
-The ranking and the shape of the curves match the paper. DDIM beats DDPM at small S and the gap grows as S shrinks: at S=10 the two score 32.2 and 60.2 at N=10k, against 13.4 and 41.1 in the paper. From S=100 upward the two samplers are close. Going from S=100 to S=1000 improves FID by less than one point here and by 0.12 in the paper, for ten times the compute.
+The ranking and the shape of the curves match the paper. DDIM beats DDPM at small S and the gap grows as S shrinks: at S=10 the two score 32.2 and 60.2 at N=10k, against 13.4 and 41.1 in the paper. From S=100 upward the two samplers are close. For DDIM, going from S=100 to S=1000 improves FID by 0.8 here (N=2k) and by 0.12 in the paper, for ten times the compute. DDPM gains more from the extra steps (2.3 here, 1.05 in the paper).
 
 The absolute values do not match. FID is biased upward when N is small, so the fair comparison is against real images at the same N. For DDIM at S=100 the generated samples sit 13.3 points above real data at 2k and 12.4 points above at 10k. That excess barely changes with N, so small N does not explain all of it (Fig. 2). The lower Inception Score says the same thing: these samples are somewhat worse than the paper's. D1 rules out the FID code and D2 rules out fp16. Two candidates remain. One is the checkpoint itself: the Hugging Face model card does not say whether the converted weights are the EMA weights, and raw weights usually give noticeably worse samples. The other is whatever N-bias is still left between 10k and 50k samples. The checkpoint question was not tested in the available time; it would need the original TensorFlow EMA checkpoint.
 
