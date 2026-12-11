@@ -1,0 +1,5 @@
+sampler,steps,n_fid,fid,is_mean,is_std,ms_per_img,sec_per_64_grid,skip_type,amp,model
+ddim,20,1000,42.925,7.023,0.331,32.55,2.08,quad,True,hf:google/ddpm-cifar10-32
+ddim,20,2000,27.138,7.553,0.496,32.55,2.08,quad,True,hf:google/ddpm-cifar10-32
+ddim,10,1000,52.040,6.659,0.390,16.18,1.04,quad,True,hf:google/ddpm-cifar10-32
+ddim,10,2000,36.558,7.028,0.352,16.18,1.04,quad,True,hf:google/ddpm-cifar10-32

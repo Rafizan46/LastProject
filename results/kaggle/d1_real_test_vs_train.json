@@ -1,0 +1,17 @@
+{
+ "1000": {
+  "inception_score_mean": 8.927,
+  "inception_score_std": 1.03,
+  "frechet_inception_distance": 30.445
+ },
+ "2000": {
+  "inception_score_mean": 10.011,
+  "inception_score_std": 0.746,
+  "frechet_inception_distance": 14.651
+ },
+ "10000": {
+  "inception_score_mean": 10.96,
+  "inception_score_std": 0.235,
+  "frechet_inception_distance": 3.151
+ }
+}
